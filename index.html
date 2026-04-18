@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <!-- 禁用縮放，防止小朋友狂點造成畫面放大縮小 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>K1 字母探險家 - 列車配對</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 自定義幼兒友善字體與防選取 */
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', '微軟正黑體', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            background-color: #f0f9ff;
+            background-image: radial-gradient(#bae6fd 2px, transparent 2px);
+            background-size: 30px 30px;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px) rotate(-5deg); }
+            40%, 80% { transform: translateX(10px) rotate(5deg); }
+        }
+        .animate-shake { animation: shake 0.5s ease-in-out; }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop { animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.5) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(-120px) scale(1.5) rotate(45deg); opacity: 0; }
+        }
+        .star-particle {
+            position: absolute;
+            font-size: 3.5rem;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+        }
+
+        .btn-3d {
+            transition: all 0.1s;
+            box-shadow: 0 6px 0px rgba(0,0,0,0.2);
+        }
+        .btn-3d:active {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0px rgba(0,0,0,0.2);
+        }
+
+        /* 被選中的卡片狀態 */
+        .card-selected {
+            border-color: #fbbf24 !important; /* 黃金邊框 */
+            background-color: #fef3c7 !important; /* 亮黃背景 */
+            color: #d97706 !important;
+            transform: translateY(4px);
+            box-shadow: 0 2px 0px rgba(0,0,0,0.2);
+        }
+
+        /* 軌道樣式 */
+        .train-track {
+            background: repeating-linear-gradient(
+                90deg,
+                #78350f,
+                #78350f 10px,
+                transparent 10px,
+                transparent 30px
+            );
+            height: 8px;
+            width: 100%;
+            position: absolute;
+            bottom: 10px;
+        }
+        .track-rail {
+            background-color: #94a3b8;
+            height: 4px;
+            width: 100%;
+            position: absolute;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center overflow-hidden">
+
+    <!-- 主選單畫面 -->
+    <div id="menu-screen" class="w-full max-w-2xl mx-auto p-4 flex flex-col items-center">
+        <h1 class="text-4xl md:text-5xl font-black text-blue-600 mb-6 text-center drop-shadow-md">
+            🌟 字母列車配對 🌟
+        </h1>
+        
+        <div class="bg-white p-6 rounded-3xl w-full border-4 border-blue-200 shadow-sm mb-6 text-center">
+            <h2 class="text-2xl text-gray-700 font-bold mb-2">玩法說明：</h2>
+            <p class="text-xl text-gray-500 font-bold">找出相同的大寫與小寫字母，讓火車開動吧！🚂</p>
+        </div>
+
+        <h2 class="text-xl text-gray-600 mb-3 font-bold text-center">選擇字母範圍開始遊戲：</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+            <button onclick="startGame(0)" class="btn-3d bg-pink-400 text-white text-3xl font-black py-5 rounded-3xl border-4 border-pink-500 hover:bg-pink-300">A - E</button>
+            <button onclick="startGame(1)" class="btn-3d bg-orange-400 text-white text-3xl font-black py-5 rounded-3xl border-4 border-orange-500 hover:bg-orange-300">F - J</button>
+            <button onclick="startGame(2)" class="btn-3d bg-green-400 text-white text-3xl font-black py-5 rounded-3xl border-4 border-green-500 hover:bg-green-300">K - O</button>
+            <button onclick="startGame(3)" class="btn-3d bg-blue-400 text-white text-3xl font-black py-5 rounded-3xl border-4 border-blue-500 hover:bg-blue-300">P - T</button>
+            <button onclick="startGame(4)" class="btn-3d bg-purple-400 text-white text-3xl font-black py-5 rounded-3xl border-4 border-purple-500 hover:bg-purple-300 md:col-span-2">U - Z</button>
+        </div>
+    </div>
+
+    <!-- 遊戲畫面 -->
+    <div id="game-screen" class="w-full max-w-4xl mx-auto p-4 hidden flex-col items-center">
+        <!-- 頂部導航與進度 -->
+        <div class="w-full flex justify-between items-center mb-4">
+            <button onclick="showMenu()" class="btn-3d bg-gray-400 text-white text-lg font-bold py-2 px-4 rounded-2xl border-b-4 border-gray-500 hover:bg-gray-300">
+                🏠 回首頁
+            </button>
+            <div class="flex gap-2 md:gap-4">
+                <div id="stage-display" class="text-lg md:text-xl font-black text-blue-500 bg-white py-2 px-3 md:px-4 rounded-full border-4 border-blue-200 shadow-sm flex items-center">
+                    Stage 1/3
+                </div>
+                <div class="text-lg md:text-xl font-black text-orange-500 bg-white py-2 px-3 md:px-4 rounded-full border-4 border-orange-200 shadow-sm flex items-center gap-1 md:gap-2">
+                    ⭐ <span id="score">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 火車動畫區 -->
+        <div class="bg-blue-50 border-4 border-blue-200 rounded-3xl w-full h-40 relative mb-6 overflow-hidden shadow-inner">
+            <!-- 軌道 -->
+            <div class="track-rail bottom-[16px]"></div>
+            <div class="track-rail bottom-[10px]"></div>
+            <div class="train-track"></div>
+            
+            <!-- 列車容器 (改為靠右，準備向左開) -->
+            <div id="train-container" class="absolute right-4 bottom-3 flex items-end transition-transform duration-1000 ease-in-out">
+                <!-- 火車頭 -->
+                <div class="text-7xl drop-shadow-md z-10">🚂</div>
+                <!-- 車廂 1 (大寫) -->
+                <div class="relative w-20 h-20 bg-red-400 border-4 border-red-600 rounded-lg mx-1 flex items-center justify-center shadow-md -ml-2 mb-1">
+                    <div class="absolute -bottom-3 left-1 w-4 h-4 bg-gray-800 rounded-full"></div>
+                    <div class="absolute -bottom-3 right-1 w-4 h-4 bg-gray-800 rounded-full"></div>
+                    <span id="train-letter-1" class="text-5xl font-black text-white drop-shadow-md">?</span>
+                </div>
+                <!-- 車廂 2 (小寫) -->
+                <div class="relative w-20 h-20 bg-green-400 border-4 border-green-600 rounded-lg mx-1 flex items-center justify-center shadow-md mb-1">
+                    <div class="absolute -bottom-3 left-1 w-4 h-4 bg-gray-800 rounded-full"></div>
+                    <div class="absolute -bottom-3 right-1 w-4 h-4 bg-gray-800 rounded-full"></div>
+                    <span id="train-letter-2" class="text-5xl font-black text-white drop-shadow-md">?</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 遊戲提示 -->
+        <h2 class="text-2xl font-bold text-gray-600 mb-4 bg-white px-6 py-2 rounded-full border-4 border-yellow-300 shadow-sm">
+            找出配對的大寫與小寫！
+        </h2>
+
+        <!-- 配對卡片區 -->
+        <div id="options-container" class="flex flex-wrap justify-center gap-3 md:gap-5 w-full">
+            <!-- 卡片由 JS 動態生成 -->
+        </div>
+
+        <!-- 慶祝特效容器 -->
+        <div id="celebration-container" class="fixed inset-0 pointer-events-none flex items-center justify-center z-50"></div>
+
+        <!-- 階段通關特快畫面 (隱藏) -->
+        <div id="level-up-screen" class="fixed inset-0 bg-blue-500 bg-opacity-90 z-50 hidden flex-col items-center justify-center transition-opacity duration-500">
+            <div class="bg-white p-8 md:p-12 rounded-[3rem] border-8 border-yellow-400 shadow-2xl flex flex-col items-center transform scale-0 transition-transform duration-500" id="level-up-box">
+                <h2 id="level-up-title" class="text-5xl md:text-7xl font-black text-orange-500 mb-6 text-center drop-shadow-md animate-bounce">
+                    STAGE CLEAR!
+                </h2>
+                <div class="flex gap-4 mb-6 text-6xl md:text-8xl">
+                    🌟🌟🌟
+                </div>
+                <p class="text-3xl font-bold text-gray-600 text-center">You are Amazing!</p>
+                <button id="finish-btn" onclick="showMenu()" class="hidden mt-8 btn-3d bg-green-400 text-white text-3xl font-black py-4 px-10 rounded-3xl border-4 border-green-500 hover:bg-green-300">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 字母群組定義
+        const letterGroups = [
+            ['A', 'B', 'C', 'D', 'E'],
+            ['F', 'G', 'H', 'I', 'J'],
+            ['K', 'L', 'M', 'N', 'O'],
+            ['P', 'Q', 'R', 'S', 'T'],
+            ['U', 'V', 'W', 'X', 'Y', 'Z']
+        ];
+        
+        // 遊戲狀態
+        let currentGroup = [];
+        let score = 0;
+        let currentStage = 1;
+        const STARS_PER_STAGE = 5; // 每 5 次成功升級
+        const MAX_STAGE = 3;
+        
+        let isProcessing = false;
+        let selectedCards = []; // 儲存玩家選擇的兩張卡片
+
+        // 優質語音快取
+        let bestEnglishVoice = null;
+
+        // DOM 元素
+        const menuScreen = document.getElementById('menu-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const optionsContainer = document.getElementById('options-container');
+        const scoreDisplay = document.getElementById('score');
+        const stageDisplay = document.getElementById('stage-display');
+        const celebrationContainer = document.getElementById('celebration-container');
+        const trainContainer = document.getElementById('train-container');
+        const trainLetter1 = document.getElementById('train-letter-1');
+        const trainLetter2 = document.getElementById('train-letter-2');
+        const levelUpScreen = document.getElementById('level-up-screen');
+        const levelUpBox = document.getElementById('level-up-box');
+        const levelUpTitle = document.getElementById('level-up-title');
+        const finishBtn = document.getElementById('finish-btn');
+
+        // 色彩配置
+        const buttonColors = [
+            { bg: 'bg-red-400', border: 'border-red-500', hover: 'hover:bg-red-300' },
+            { bg: 'bg-green-400', border: 'border-green-500', hover: 'hover:bg-green-300' },
+            { bg: 'bg-blue-400', border: 'border-blue-500', hover: 'hover:bg-blue-300' },
+            { bg: 'bg-yellow-400', border: 'border-yellow-500', hover: 'hover:bg-yellow-300' },
+            { bg: 'bg-purple-400', border: 'border-purple-500', hover: 'hover:bg-purple-300' },
+            { bg: 'bg-pink-400', border: 'border-pink-500', hover: 'hover:bg-pink-300' },
+            { bg: 'bg-indigo-400', border: 'border-indigo-500', hover: 'hover:bg-indigo-300' },
+            { bg: 'bg-teal-400', border: 'border-teal-500', hover: 'hover:bg-teal-300' }
+        ];
+
+        // 初始化語音庫並篩選高品質語音
+        function loadVoices() {
+            const voices = window.speechSynthesis.getVoices();
+            if (voices.length === 0) return;
+
+            const engPreferences = ['Google US English', 'Samantha', 'Karen', 'Tessa', 'Microsoft Zira'];
+            for (let pref of engPreferences) {
+                let match = voices.find(v => v.name.includes(pref) && v.lang.startsWith('en'));
+                if (match) { bestEnglishVoice = match; break; }
+            }
+            if (!bestEnglishVoice) bestEnglishVoice = voices.find(v => v.lang.startsWith('en'));
+        }
+        
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+        loadVoices();
+
+        // 顯示首頁
+        function showMenu() {
+            gameScreen.classList.add('hidden');
+            menuScreen.classList.remove('hidden');
+            score = 0;
+            updateScore();
+        }
+
+        // 開始遊戲
+        function startGame(groupIndex) {
+            const unlockUtterance = new SpeechSynthesisUtterance('');
+            window.speechSynthesis.speak(unlockUtterance);
+
+            currentGroup = letterGroups[groupIndex];
+            score = 0;
+            currentStage = 1;
+            updateScore();
+            updateStageDisplay();
+            
+            // 重置畫面狀態
+            finishBtn.classList.add('hidden');
+            levelUpScreen.classList.add('hidden');
+            levelUpScreen.classList.remove('flex');
+            levelUpBox.classList.remove('scale-100');
+            levelUpBox.classList.add('scale-0');
+            resetTrain();
+            
+            menuScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            gameScreen.classList.add('flex');
+            
+            nextRound();
+        }
+
+        // 重置火車狀態
+        function resetTrain() {
+            trainContainer.style.transition = 'none';
+            trainContainer.style.transform = 'translateX(0)';
+            trainLetter1.textContent = '?';
+            trainLetter2.textContent = '?';
+            // 強制重繪
+            void trainContainer.offsetWidth;
+            trainContainer.style.transition = 'transform 1.5s cubic-bezier(0.4, 0, 0.2, 1)';
+        }
+
+        // 進入下一回合：產生卡片
+        function nextRound() {
+            isProcessing = false;
+            selectedCards = [];
+            resetTrain();
+            
+            // 隨機抽取目標字母 (正確答案)
+            let shuffledGroup = [...currentGroup].sort(() => 0.5 - Math.random());
+            let targetLetter = shuffledGroup[0];
+            
+            // 準備卡片陣列 (基礎：1組正確的大寫與小寫)
+            let deck = [
+                { letter: targetLetter, display: targetLetter, type: 'upper' },
+                { letter: targetLetter, display: targetLetter.toLowerCase(), type: 'lower' }
+            ];
+            
+            // 剩餘可用的干擾字母
+            let distractorsPool = shuffledGroup.slice(1);
+            
+            // 根據階段決定干擾卡片：Stage 1 (2選2), Stage 2 (3選2), Stage 3 (4選2)
+            if (currentStage === 2) {
+                // Stage 2: 加 1 個干擾項 (隨機大寫或小寫)
+                let dLetter = distractorsPool[0];
+                let dType = Math.random() > 0.5 ? 'upper' : 'lower';
+                deck.push({ 
+                    letter: dLetter, 
+                    display: dType === 'upper' ? dLetter : dLetter.toLowerCase(), 
+                    type: dType 
+                });
+            } else if (currentStage >= 3) {
+                // Stage 3: 加 2 個干擾項 (維持 2大 2小 的平衡)
+                let dLetter1 = distractorsPool[0];
+                let dLetter2 = distractorsPool[1];
+                deck.push({ letter: dLetter1, display: dLetter1, type: 'upper' });
+                deck.push({ letter: dLetter2, display: dLetter2.toLowerCase(), type: 'lower' });
+            }
+            
+            // 打亂卡片順序
+            deck.sort(() => 0.5 - Math.random());
+            
+            // 渲染卡片
+            renderOptions(deck);
+        }
+
+        // 渲染配對卡片
+        function renderOptions(deck) {
+            optionsContainer.innerHTML = '';
+            
+            // 確保顏色隨機且不重複相鄰
+            let availableColors = [...buttonColors].sort(() => 0.5 - Math.random());
+
+            deck.forEach((card, index) => {
+                const color = availableColors[index % availableColors.length];
+                const btn = document.createElement('button');
+                
+                // 卡片寬度動態調整
+                let widthClass = 'w-[40%] md:w-[30%]'; // 2張時
+                if (deck.length === 3) widthClass = 'w-[28%] md:w-[25%]'; // 3張時
+                if (deck.length === 4) widthClass = 'w-[40%] md:w-[22%]'; // 4張時 (手機2x2，平板並排)
+                
+                btn.className = `btn-3d ${color.bg} ${color.border} text-white font-black py-4 md:py-8 rounded-3xl border-b-8 flex items-center justify-center ${widthClass} text-5xl md:text-6xl hover:brightness-110 transition-all duration-200`;
+                
+                btn.textContent = card.display;
+                btn.dataset.letter = card.letter;
+                btn.dataset.type = card.type;
+                
+                btn.onclick = () => handleCardClick(btn, card);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        // 處理卡片點擊
+        function handleCardClick(btnElement, cardData) {
+            if (isProcessing) return;
+            
+            // 防止重複點擊同一張卡片
+            if (selectedCards.some(item => item.btn === btnElement)) return;
+            
+            // 加入選擇陣列
+            selectedCards.push({ btn: btnElement, data: cardData });
+            
+            // 視覺回饋：標記選中
+            btnElement.classList.add('card-selected');
+            btnElement.classList.replace('border-b-8', 'border-b-4');
+            
+            // 發音提示選擇的字母
+            speakText(cardData.letter);
+
+            // 當選滿兩張時，進行配對檢查
+            if (selectedCards.length === 2) {
+                isProcessing = true;
+                checkMatch();
+            }
+        }
+
+        // 檢查配對邏輯
+        function checkMatch() {
+            const card1 = selectedCards[0];
+            const card2 = selectedCards[1];
+            
+            // 判斷是否配對成功 (同一個字母，且一大一小)
+            const isMatch = (card1.data.letter === card2.data.letter) && (card1.data.type !== card2.data.type);
+            
+            if (isMatch) {
+                // 配對成功！
+                card1.btn.classList.add('animate-pop');
+                card2.btn.classList.add('animate-pop');
+                
+                // 把字母放到火車上
+                let upperCard = card1.data.type === 'upper' ? card1.data.display : card2.data.display;
+                let lowerCard = card1.data.type === 'lower' ? card1.data.display : card2.data.display;
+                
+                trainLetter1.textContent = upperCard;
+                trainLetter2.textContent = lowerCard;
+
+                playCheerSound();
+                
+                // 全英文讚美與字母提示
+                const praises = ["Great!", "Good job!", "Awesome!", "Yes!"];
+                const randomPraise = praises[Math.floor(Math.random() * praises.length)];
+                setTimeout(() => speakText(`${randomPraise} It's ${card1.data.letter}`), 400);
+                
+                // 火車開動動畫 (向左駛出畫面)
+                setTimeout(() => {
+                    trainContainer.style.transform = `translateX(-${window.innerWidth + 200}px)`; 
+                    score += 1;
+                    updateScore();
+                    showStars(trainContainer); // 在火車區放星星
+                    
+                    // 檢查是否升級
+                    if (score > 0 && score % STARS_PER_STAGE === 0) {
+                        setTimeout(() => {
+                            handleLevelUp();
+                        }, 1500);
+                    } else {
+                        setTimeout(() => {
+                            nextRound();
+                        }, 1500);
+                    }
+                }, 500);
+
+            } else {
+                // 配對失敗
+                card1.btn.classList.add('animate-shake');
+                card2.btn.classList.add('animate-shake');
+                playBoingSound();
+                
+                // 短暫延遲後恢復卡片狀態
+                setTimeout(() => {
+                    card1.btn.classList.remove('card-selected', 'animate-shake');
+                    card2.btn.classList.remove('card-selected', 'animate-shake');
+                    card1.btn.classList.replace('border-b-4', 'border-b-8');
+                    card2.btn.classList.replace('border-b-4', 'border-b-8');
+                    selectedCards = [];
+                    isProcessing = false;
+                }, 800);
+            }
+        }
+
+        // 高階 Web Speech API 發音邏輯 (全英文)
+        function speakText(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                
+                utterance.lang = 'en-US';
+                if (bestEnglishVoice) utterance.voice = bestEnglishVoice;
+                utterance.rate = 0.85; 
+                utterance.pitch = 1.2; 
+                
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // 更新分數
+        function updateScore() {
+            scoreDisplay.textContent = score;
+            scoreDisplay.classList.remove('animate-pop');
+            void scoreDisplay.offsetWidth;
+            if(score > 0) scoreDisplay.classList.add('animate-pop');
+        }
+
+        // 更新階段顯示
+        function updateStageDisplay() {
+            stageDisplay.textContent = `Stage ${Math.min(currentStage, MAX_STAGE)}/${MAX_STAGE}`;
+        }
+
+        // 處理階段升級 / 過關
+        function handleLevelUp() {
+            const isGameClear = score >= STARS_PER_STAGE * MAX_STAGE;
+            
+            levelUpScreen.classList.remove('hidden');
+            levelUpScreen.classList.add('flex');
+            
+            setTimeout(() => {
+                levelUpBox.classList.remove('scale-0');
+                levelUpBox.classList.add('scale-100');
+            }, 50);
+
+            if (isGameClear) {
+                levelUpTitle.textContent = "GAME CLEAR!";
+                levelUpTitle.className = "text-5xl md:text-7xl font-black text-pink-500 mb-6 text-center drop-shadow-md animate-bounce";
+                speakText("You are a champion! Game clear!");
+                playLevelUpSound();
+                finishBtn.classList.remove('hidden');
+            } else {
+                levelUpTitle.textContent = `STAGE ${currentStage} CLEAR!`;
+                levelUpTitle.className = "text-5xl md:text-7xl font-black text-orange-500 mb-6 text-center drop-shadow-md animate-bounce";
+                speakText("Level up! Amazing!");
+                playLevelUpSound();
+                
+                currentStage++;
+                
+                setTimeout(() => {
+                    levelUpBox.classList.remove('scale-100');
+                    levelUpBox.classList.add('scale-0');
+                    setTimeout(() => {
+                        levelUpScreen.classList.add('hidden');
+                        levelUpScreen.classList.remove('flex');
+                        updateStageDisplay();
+                        nextRound();
+                    }, 500);
+                }, 3500);
+            }
+        }
+
+        // 顯示星星特效 (在畫布中央)
+        function showStars(element) {
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+
+            for (let i = 0; i < 8; i++) {
+                const star = document.createElement('div');
+                star.textContent = '⭐';
+                star.className = 'star-particle';
+                star.style.left = `${centerX - 25}px`;
+                star.style.top = `${centerY - 25}px`;
+                
+                const angle = (Math.random() * Math.PI * 2); // 360度散射
+                const velocity = 80 + Math.random() * 80;
+                star.style.setProperty('--tx', `${Math.sin(angle) * velocity}px`);
+                star.style.animation = `floatUp 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards`;
+                
+                celebrationContainer.appendChild(star);
+                setTimeout(() => star.remove(), 1200);
+            }
+        }
+
+        // 成功音效 (類似火車鳴笛或歡呼)
+        function playCheerSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'square';
+                // 模擬雙頻火車笛聲
+                osc.frequency.setValueAtTime(300, ctx.currentTime);
+                osc.frequency.setValueAtTime(400, ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.4);
+            } catch (e) {}
+        }
+
+        // 失敗音效
+        function playBoingSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.3);
+            } catch (e) {}
+        }
+
+        // 過關升級音效
+        function playLevelUpSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.15);
+                    gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.15);
+                    gain.gain.linearRampToValueAtTime(0.1, ctx.currentTime + i * 0.15 + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.15 + 0.4);
+                    osc.start(ctx.currentTime + i * 0.15);
+                    osc.stop(ctx.currentTime + i * 0.15 + 0.4);
+                });
+            } catch (e) {}
+        }
+    </script>
+</body>
+</html>
